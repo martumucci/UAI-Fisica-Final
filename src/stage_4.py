@@ -62,8 +62,7 @@ def standstill(time, state):
 def simulate_braking(initial_velocity, dt=DT):
     """Simula el frenado y devuelve una tabla con un estado por iteración.
 
-    El trabajo del rozamiento se calcula con el desplazamiento numérico, y el
-    residuo energético (Ec - Ec inicial) - L_Fr se informa sin corregirlo.
+    El trabajo del rozamiento se acumula con el desplazamiento simulado.
     """
     times, states = integrate_euler(derivatives, [0.0, initial_velocity], dt, standstill)
 
@@ -80,6 +79,5 @@ def simulate_braking(initial_velocity, dt=DT):
             "acceleration_m_s2": accelerations,
             "kinetic_energy_j": kinetic_energy,
             "friction_work_j": friction_work,
-            "energy_residual_j": (kinetic_energy - kinetic_energy[0]) - friction_work,
         }
     )

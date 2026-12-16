@@ -1,0 +1,15 @@
+﻿Etapa,Magnitud,Valor,Unidad
+1. La base de lanzamiento,Aceleración durante el lanzamiento,49.2451282051282,m/s²
+1. La base de lanzamiento,Tiempo de recorrido de la pista,1.3519345929236815,s
+1. La base de lanzamiento,"Velocidad al finalizar la pista, vA",66.57619235348858,m/s
+2. El ascenso,"Velocidad de despegue, vB",65.91046493758566,m/s
+2. El ascenso,Energía cinética transformada en potencial,1.989897373029581,%
+3. El vuelo,Tiempo de vuelo,9.607067726027118,s
+3. El vuelo,Altura máxima,115.32348815688651,m
+3. El vuelo,"Distancia horizontal de vuelo, D",447.74446897957154,m
+3. El vuelo,Módulo de la velocidad de impacto,66.5768852857888,m/s
+4. La intercepción y el frenado,"Velocidad común después del choque, vC",2.171593466705466,m/s
+4. La intercepción y el frenado,Energía mecánica perdida en el choque,84459.82234969214,J
+4. La intercepción y el frenado,"Trabajo del rozamiento en el frenado, L_Fr",-1973.7480334321158,J
+4. La intercepción y el frenado,Tiempo de frenado,1.1079558503598215,s
+4. La intercepción y el frenado,Distancia de frenado,1.2031234202765682,m

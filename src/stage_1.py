@@ -7,11 +7,19 @@ from src.numerical import integrate_euler
 from src.parameters import DT, F, G, L, M1, MU
 
 
+def normal_force():
+    """Equilibrio vertical sobre la pista horizontal: la normal compensa el peso."""
+    return M1 * G
+
+
+def friction_force():
+    """Módulo de la fuerza de rozamiento cinético."""
+    return MU * normal_force()
+
+
 def compute_acceleration():
     """Segunda ley de Newton en la dirección del movimiento."""
-    normal_force = M1 * G
-    friction_force = MU * normal_force
-    return (F - friction_force) / M1
+    return (F - friction_force()) / M1
 
 
 def derivatives(time, state):

@@ -1,4 +1,8 @@
+# Entorno virtual y cachés
 .venv/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Estados completos de la simulación (unos 17 MB): se regeneran con main.py
+results/full_states/
