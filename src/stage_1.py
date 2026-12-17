@@ -1,4 +1,8 @@
-"""Etapa 1: lanzamiento horizontal con propulsión y rozamiento (modelo numérico)."""
+"""Etapa 1: lanzamiento horizontal con propulsión y rozamiento.
+
+La cápsula parte del reposo en x = 0 y recorre la pista hasta x = L. Como las
+fuerzas son constantes, el movimiento es rectilíneo uniformemente variado.
+"""
 
 import numpy as np
 import pandas as pd
@@ -8,22 +12,22 @@ from src.parameters import DT, F, G, L, M1, MU
 
 
 def normal_force():
-    """Equilibrio vertical sobre la pista horizontal: la normal compensa el peso."""
+    """Fuerza normal, N = m1*g: en la pista horizontal compensa el peso."""
     return M1 * G
 
 
 def friction_force():
-    """Módulo de la fuerza de rozamiento cinético."""
+    """Módulo de la fuerza de rozamiento cinético, Fr = mu*N."""
     return MU * normal_force()
 
 
 def compute_acceleration():
-    """Segunda ley de Newton en la dirección del movimiento."""
+    """Segunda ley de Newton en la dirección del movimiento: a = (F - Fr) / m1."""
     return (F - friction_force()) / M1
 
 
 def derivatives(time, state):
-    """Sistema de EDO con estado [x, vx]: dx/dt = vx, dvx/dt = ax."""
+    """Sistema de EDO con estado [x, vx]: dx/dt = vx, dvx/dt = a."""
     _, velocity = state
     return np.array([velocity, compute_acceleration()])
 

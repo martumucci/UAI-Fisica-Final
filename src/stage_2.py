@@ -1,7 +1,10 @@
-"""Etapa 2: ascenso por la rampa sin rozamiento (modelo numérico).
+"""Etapa 2: ascenso por la rampa sin rozamiento.
 
-La variable independiente es la altura, no el tiempo: el enunciado no define la
-forma de la rampa y la evolución de la energía con la altura no depende de ella.
+Solo realiza trabajo el peso, que es una fuerza conservativa: la energía cinética
+que se pierde es la potencial gravitatoria que se gana.
+
+La variable independiente es la altura y no el tiempo, porque el enunciado no define
+la forma de la rampa y la relación entre energía y altura no depende de ella.
 """
 
 import numpy as np
@@ -36,6 +39,8 @@ def simulate_stage_2(initial_velocity, dy=DY):
     """
     initial_state = [0.5 * M1 * initial_velocity**2, 0.0]
 
+    # Si al llegar a y = h resulta Ec < 0, la cápsula se detuvo antes: se vuelve a
+    # integrar hasta la altura en la que Ec = 0
     heights, states = integrate_euler(derivatives, initial_state, dy, ramp_top)
     reached_top = bool(states[-1, 0] >= 0)
     if not reached_top:
@@ -44,7 +49,7 @@ def simulate_stage_2(initial_velocity, dy=DY):
         )
 
     kinetic_energy, potential_energy = states[:, 0], states[:, 1]
-    # Si la cápsula se detiene, el redondeo puede dejar Ec apenas por debajo de 0
+    # v = sqrt(2*Ec / m1). El máximo evita una raíz negativa si el redondeo deja Ec < 0
     velocity = np.sqrt(2 * np.maximum(kinetic_energy, 0.0) / M1)
 
     table = pd.DataFrame(

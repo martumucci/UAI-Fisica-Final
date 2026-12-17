@@ -19,6 +19,7 @@ from src.simulation import run_operation
 
 OUTPUT = RESULTS_DIR / "video" / "operacion_impacto_controlado"  # sin extensión
 WIDTH, HEIGHT = 1920, 1080  # tamaño en píxeles con 100 dpi
+POINTS = 0.72  # puntos tipográficos por píxel, para los textos y los grosores de línea
 MP4_FPS, MP4_DPI = 30, 100
 GIF_FPS, GIF_DPI = 10, 40  # 768 x 432 píxeles, para que el archivo no sea pesado
 SKY, GROUND, GROUND_LINE = "#f8fafd", "#efe3dc", "#b9a397"
@@ -106,7 +107,8 @@ def blend(a, b, u):
     """Zoom de velocidad aparente constante entre dos cámaras."""
     width = a[2]**(1 - u) * b[2]**u
     f = (width - a[2]) / (b[2] - a[2])
-    return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, width, a[3] + (b[3] - a[3]) * f)
+    x, y, size = (a[i] + (b[i] - a[i]) * f for i in (0, 1, 3))
+    return x, y, width, size
 
 
 def camera(t):
@@ -149,84 +151,57 @@ class Frame:
 
     def to_pixels(self, x, y):
         """Convierte metros en píxeles."""
-        return (np.asarray(x) - self.cx) * self.scale + WIDTH / 2, (
-            np.asarray(y) - self.cy) * self.scale + HEIGHT / 2
+        return (
+            (np.asarray(x) - self.cx) * self.scale + WIDTH / 2,
+            (np.asarray(y) - self.cy) * self.scale + HEIGHT / 2,
+        )
 
     def shape(self, points, color, z=2, **kw):
         """Polígono relleno, con los vértices en metros."""
         points = np.asarray(points, float)
-        self.ax.add_patch(
-            Polygon(np.column_stack(self.to_pixels(points[:, 0], points[:, 1])),
-                    facecolor=color,
-                    zorder=z,
-                    **kw))
+        vertices = np.column_stack(self.to_pixels(points[:, 0], points[:, 1]))
+        self.ax.add_patch(Polygon(vertices, facecolor=color, zorder=z, **kw))
 
     def line(self, x, y, color, width, z=3, **kw):
         """Línea con los puntos en metros y el grosor en píxeles."""
-        self.ax.plot(*self.to_pixels(x, y), color=color, lw=width * 0.72, zorder=z, **kw)
+        self.ax.plot(*self.to_pixels(x, y), color=color, lw=width * POINTS, zorder=z, **kw)
 
     def text(self, x, y, text, size=30, color=SLATE, alpha=1.0, ha="left", **kw):
-        """Texto ubicado en píxeles."""
+        """Texto, con la posición y el tamaño en píxeles."""
         if alpha > 0.01:
-            self.ax.text(x,
-                         y,
-                         text,
-                         fontsize=size * 0.72,
-                         color=color,
-                         alpha=alpha,
-                         ha=ha,
-                         va=kw.pop("va", "center"),
-                         zorder=20,
-                         **kw)
+            self.ax.text(x, y, text, fontsize=size * POINTS, color=color, alpha=alpha,
+                         ha=ha, va="center", zorder=20, **kw)
 
     def arrow(self, start, delta, color, label=None, alpha=1.0, offset=(0, 0), width=6):
         """Flecha desde un punto en metros; delta y offset están en píxeles."""
         if alpha <= 0.01 or np.hypot(*delta) < 8:
             return
         x, y = self.to_pixels(*start)
-        self.ax.annotate("", (x + delta[0], y + delta[1]), (x, y),
-                         zorder=12,
-                         annotation_clip=False,
-                         arrowprops=dict(arrowstyle="-|>",
-                                         color=color,
-                                         lw=width * 0.72,
-                                         alpha=alpha,
-                                         mutation_scale=26,
-                                         shrinkA=0,
-                                         shrinkB=0))
+        tip_x, tip_y = x + delta[0], y + delta[1]
+        style = dict(arrowstyle="-|>", color=color, lw=width * POINTS, alpha=alpha,
+                     mutation_scale=26, shrinkA=0, shrinkB=0)
+        self.ax.annotate("", (tip_x, tip_y), (x, y), arrowprops=style, zorder=12,
+                         annotation_clip=False)
         if label:
-            self.text(x + delta[0] + offset[0],
-                      y + delta[1] + offset[1],
-                      label,
-                      38,
-                      color,
-                      alpha,
-                      ha="center")
+            self.text(tip_x + offset[0], tip_y + offset[1], label, 38, color, alpha, ha="center")
 
     def dimension(self, x0, x1, y, label, alpha, vertical=False, size=30):
-        """Cota entre dos puntos (horizontal a la altura y, o vertical en la abscisa y)."""
+        """Cota entre x0 y x1, a la altura y. Si es vertical, se intercambian los ejes."""
         if alpha <= 0.01:
             return
-        a, b = (self.to_pixels(y, x0),
-                self.to_pixels(y, x1)) if vertical else (self.to_pixels(x0, y),
-                                                         self.to_pixels(x1, y))
-        self.ax.annotate("",
-                         b,
-                         a,
-                         zorder=11,
-                         annotation_clip=False,
-                         arrowprops=dict(arrowstyle="<|-|>",
-                                         color=SLATE,
-                                         lw=1.6,
-                                         alpha=alpha,
-                                         mutation_scale=15,
-                                         shrinkA=0,
-                                         shrinkB=0))
-        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
         if vertical:
-            self.text(mx + 16, my, label, size, alpha=alpha)
+            start, end = self.to_pixels(y, x0), self.to_pixels(y, x1)
         else:
-            self.text(mx, my - 26, label, size, alpha=alpha, ha="center")
+            start, end = self.to_pixels(x0, y), self.to_pixels(x1, y)
+        style = dict(arrowstyle="<|-|>", color=SLATE, lw=1.6, alpha=alpha, mutation_scale=15,
+                     shrinkA=0, shrinkB=0)
+        self.ax.annotate("", end, start, arrowprops=style, zorder=11, annotation_clip=False)
+
+        middle_x, middle_y = (start[0] + end[0]) / 2, (start[1] + end[1]) / 2
+        if vertical:
+            self.text(middle_x + 16, middle_y, label, size, alpha=alpha)
+        else:
+            self.text(middle_x, middle_y - 26, label, size, alpha=alpha, ha="center")
 
     # --- Objetos ---
     def scenery(self):
@@ -245,41 +220,45 @@ class Frame:
         """Cápsula centrada en (x, y) e inclinada `angle` radianes."""
         a, b = CAPSULE_LENGTH * self.size / 2, CAPSULE_HEIGHT * self.size / 2
         nose = 0.55 * self.size
-        body = np.array([(-a, -b), (a - nose, -b), (a, -0.3 * b), (a, 0.3 * b), (a - nose, b),
-                         (-a, b)])
+        body = np.array([(-a, -b), (a - nose, -b), (a, -0.3 * b),
+                         (a, 0.3 * b), (a - nose, b), (-a, b)])
         c, s = np.cos(angle), np.sin(angle)
-        points = body @ np.array([[c, s], [-s, c]]) + (x, y)
+        rotation = np.array([[c, s], [-s, c]])
+        points = body @ rotation + (x, y)
         self.shape(points, BLUE, 8, edgecolor="white", lw=1.5, joinstyle="round")
 
     def vehicle(self, x):
         """Vehículo con el centro de la plataforma en la abscisa x."""
         s, x0 = self.size, x + 0.55 * self.size
 
-        def box(a, b, c, d, color, z):
-            self.shape([(x0 + a * s, b * s), (x0 + c * s, b * s), (x0 + c * s, d * s),
-                        (x0 + a * s, d * s)], color, z)
+        def part(vertices, color, z):
+            self.shape([(x0 + a * s, b * s) for a, b in vertices], color, z)
 
-        box(-2.8, 0.5, 3.4, 0.8, SLATE, 6)
-        box(-2.8, 0.8, 1.7, BED_HEIGHT, TERRACOTTA, 6)
-        self.shape([(x0 + a * s, b * s)
-                    for a, b in [(1.75, 0.5), (3.4, 0.5), (3.4, 1.45), (2.95, 2.4), (1.75, 2.4)]],
-                   TERRACOTTA, 6)
-        self.shape([(x0 + a * s, b * s)
-                    for a, b in [(2.25, 1.45), (3.15, 1.45), (2.8, 2.15), (2.25, 2.15)]], "#f4e3dc",
-                   7)
+        chassis = [(-2.8, 0.5), (3.4, 0.5), (3.4, 0.8), (-2.8, 0.8)]
+        bed = [(-2.8, 0.8), (1.7, 0.8), (1.7, BED_HEIGHT), (-2.8, BED_HEIGHT)]
+        cabin = [(1.75, 0.5), (3.4, 0.5), (3.4, 1.45), (2.95, 2.4), (1.75, 2.4)]
+        windshield = [(2.25, 1.45), (3.15, 1.45), (2.8, 2.15), (2.25, 2.15)]
+        part(chassis, SLATE, 6)
+        part(bed, TERRACOTTA, 6)
+        part(cabin, TERRACOTTA, 6)
+        part(windshield, "#f4e3dc", 7)
+
         for wheel in (-2.1, -1.15, 2.65):
+            center = self.to_pixels(x0 + wheel * s, 0.42 * s)
             for radius, color, z in [(0.42, SLATE, 7), (0.17, "#cfd6df", 8)]:
-                self.ax.add_patch(
-                    Circle(self.to_pixels(x0 + wheel * s, 0.42 * s),
-                           radius * s * self.scale,
-                           facecolor=color,
-                           zorder=z))
+                self.ax.add_patch(Circle(center, radius * s * self.scale, facecolor=color,
+                                         zorder=z))
 
     def flight_center(self, x, y, tau):
-        """Centro dibujado de la cápsula: pasa de apoyarse en la rampa a la plataforma."""
-        u, b = tau / FLIGHT_TIME, CAPSULE_HEIGHT * self.size / 2
-        q = np.sqrt(0.5) * b
-        return x - (1 - u) * q, y + (1 - u) * q + u * (BED_HEIGHT * self.size + b)
+        """Centro del dibujo de la cápsula en el instante tau del vuelo.
+
+        La simulación trata a la cápsula como un punto. El dibujo se desplaza media altura
+        respecto de él, para que se apoye en la rampa al despegar y en la plataforma al caer.
+        """
+        u, half_height = tau / FLIGHT_TIME, CAPSULE_HEIGHT * self.size / 2
+        ramp = np.sqrt(0.5) * half_height
+        bed = BED_HEIGHT * self.size + half_height
+        return x - (1 - u) * ramp, y + (1 - u) * ramp + u * bed
 
     def trajectory(self, until=FLIGHT_TIME, alpha=1.0, **kw):
         """Trayectoria simulada desde el despegue hasta el instante `until`."""
@@ -309,14 +288,11 @@ class Frame:
 
     def bar(self, x, y, width, fraction, color, alpha, height=26):
         """Barra horizontal completa hasta `fraction`."""
-        for w, c in [(width, "#e6ebf2"), (width * fraction, color)]:
-            if w > 0.5 and alpha > 0.01:
-                self.ax.add_patch(
-                    Polygon([(x, y - height / 2), (x + w, y - height / 2), (x + w, y + height / 2),
-                             (x, y + height / 2)],
-                            facecolor=c,
-                            alpha=alpha,
-                            zorder=15))
+        bottom, top = y - height / 2, y + height / 2
+        for length, fill in [(width, "#e6ebf2"), (width * fraction, color)]:
+            if length > 0.5 and alpha > 0.01:
+                corners = [(x, bottom), (x + length, bottom), (x + length, top), (x, top)]
+                self.ax.add_patch(Polygon(corners, facecolor=fill, alpha=alpha, zorder=15))
 
     def energies(self, x, y, kinetic, potential, alpha, width=430):
         """Barras de energía cinética, potencial gravitatoria y mecánica total."""
@@ -334,11 +310,8 @@ class Frame:
     def veil(self, alpha):
         """Velo blanco para los fundidos."""
         if alpha > 0.003:
-            self.ax.add_patch(
-                Polygon([(0, 0), (WIDTH, 0), (WIDTH, HEIGHT), (0, HEIGHT)],
-                        facecolor="white",
-                        alpha=float(alpha),
-                        zorder=50))
+            corners = [(0, 0), (WIDTH, 0), (WIDTH, HEIGHT), (0, HEIGHT)]
+            self.ax.add_patch(Polygon(corners, facecolor="white", alpha=float(alpha), zorder=50))
 
 
 # --- Escenas ---
@@ -346,17 +319,15 @@ def scene_overview(frame):
     """Vista general del sistema."""
     t = frame.t
     alpha = window(t, 0.6, STAGE_1 - ZOOM + 0.3)
-    frame.text(WIDTH / 2,
-               930,
-               "Operación Impacto Controlado",
-               76,
-               SLATE,
-               alpha,
-               ha="center",
+    frame.text(WIDTH / 2, 930, "Operación Impacto Controlado", 76, SLATE, alpha, ha="center",
                weight="bold")
     alpha = window(t, 2.0, STAGE_1 - ZOOM + 0.3)
-    for x, y, text in [((TRACK_START + RAMP_FOOT) / 2 - 4, -13, "Pista"), (-14, 19, "Rampa"),
-                       (CANYON[:, 0].mean() - 6, -75, "Cañadón"), (DISTANCE, -13, "Vehículo")]:
+    for x, y, text in [
+        ((TRACK_START + RAMP_FOOT) / 2 - 4, -13, "Pista"),
+        (-14, 19, "Rampa"),
+        (CANYON[:, 0].mean() - 6, -75, "Cañadón"),
+        (DISTANCE, -13, "Vehículo"),
+    ]:
         px, py = frame.to_pixels(x, y)
         frame.text(px, py, text, 30, SLATE, alpha, ha="center")
     frame.trajectory(alpha=0.9 * (1 - ease(t, STAGE_1 - ZOOM, 0.8)), linestyle=(0, (4, 3)), width=3)
@@ -366,8 +337,8 @@ def scene_launch(frame):
     """Etapa 1: fuerzas y aceleración sobre la pista."""
     t, stop = frame.t, STAGE_2 - ZOOM + 0.2
     tau = LAUNCH_TIME * np.clip((t - LAUNCH_AT) / LAUNCH_LENGTH, 0, 1)
-    x, v = TRACK_START + at(LAUNCH, "time_s", "position_m", tau), at(LAUNCH, "time_s",
-                                                                     "velocity_m_s", tau)
+    x = TRACK_START + at(LAUNCH, "time_s", "position_m", tau)
+    v = at(LAUNCH, "time_s", "velocity_m_s", tau)
     frame.header("1", "Lanzamiento", STAGE_1 - 0.2, stop)
     frame.caption("Con una fuerza neta constante, la velocidad aumenta de manera uniforme.",
                   LAUNCH_AT - 0.3, stop)
@@ -380,7 +351,7 @@ def scene_launch(frame):
             px, py = frame.to_pixels(TRACK_START + at(LAUNCH, "time_s", "position_m", mark), -1.1)
             frame.ax.plot(px, py, "o", ms=9, color=TERRACOTTA, alpha=marks, zorder=5)
 
-    # Al final de la pista se apaga la propulsión
+    # Al final de la pista se apaga la propulsión y se ocultan las fuerzas
     off = 1 - ease(t, LAUNCH_AT + LAUNCH_LENGTH, 0.3)
     a, b = CAPSULE_LENGTH * frame.size / 2, CAPSULE_HEIGHT * frame.size
     for i, (start, delta, color, label, offset) in enumerate([
@@ -410,18 +381,18 @@ def scene_ascent(frame):
     frame.capsule(x - b * np.sin(phi), height + b * np.cos(phi), phi)
     frame.header("2", "Ascenso", STAGE_2 - 0.2, stop)
     alpha = window(t, STAGE_2, stop)
-    frame.energies(230, 800, at(ASCENT, "height_m", "kinetic_energy_j", height),
-                   at(ASCENT, "height_m", "potential_energy_j", height), alpha)
+    kinetic = at(ASCENT, "height_m", "kinetic_energy_j", height)
+    potential = at(ASCENT, "height_m", "potential_energy_j", height)
+    velocity = at(ASCENT, "height_m", "velocity_m_s", height)
+    frame.energies(230, 800, kinetic, potential, alpha)
     frame.dimension(0, H, 0.7, f"$h$ = {num(H, 1)} m", alpha, vertical=True, size=32)
     done = t >= ASCENT_AT + ASCENT_LENGTH
     frame.readout(1440, 800, [
         ("$y$", f"{num(height)} m", alpha),
-        ("$v_B$" if done else "$v$", f"{num(at(ASCENT, 'height_m', 'velocity_m_s', height))} m/s",
-         alpha, done),
+        ("$v_B$" if done else "$v$", f"{num(velocity)} m/s", alpha, done),
     ])
-    frame.caption(
-        "Durante el ascenso, parte de la energía cinética se transforma en "
-        "potencial gravitatoria.", STAGE_2 + 0.3, stop)
+    frame.caption("Durante el ascenso, parte de la energía cinética se transforma en potencial "
+                  "gravitatoria.", STAGE_2 + 0.3, stop)
 
 
 def scene_flight(frame):
@@ -438,32 +409,27 @@ def scene_flight(frame):
     frame.header("3", "Vuelo", STAGE_3 - 0.2, stop)
     if flying:
         frame.trajectory(tau, color=BLUE, width=4, alpha=0.55)
+
+    # Componentes de la velocidad, con 3 píxeles por cada m/s. La flecha de vy se
+    # desvanece cerca de la altura máxima, donde vy se anula
     arrows = window(t, STAGE_3, FLIGHT_AT + FLIGHT_LENGTH + 0.1, 0.4)
-    frame.arrow((cx, cy), (3.0 * vx, 0), BLUE, "$v_x$", arrows, (32, 0), 5)
-    frame.arrow((cx, cy), (0, 3.0 * vy), TERRACOTTA, "$v_y$", arrows * min(1,
-                                                                           abs(vy) / 6),
+    frame.arrow((cx, cy), (3 * vx, 0), BLUE, "$v_x$", arrows, (32, 0), 5)
+    frame.arrow((cx, cy), (0, 3 * vy), TERRACOTTA, "$v_y$", arrows * min(1, abs(vy) / 6),
                 (0, 24 * np.sign(vy)), 5)
     frame.capsule(cx, cy, np.arctan2(vy, vx))
 
     peak = window(t, FLIGHT_AT + HIGHEST["time_s"], stop)
-    px, py = frame.to_pixels(
-        *frame.flight_center(HIGHEST["x_m"], HIGHEST["y_m"], HIGHEST["time_s"]))
     if peak > 0.01:
+        center = frame.flight_center(HIGHEST["x_m"], HIGHEST["y_m"], HIGHEST["time_s"])
+        px, py = frame.to_pixels(*center)
         frame.ax.plot(px, py, "o", ms=11, color=BLUE, mec="white", mew=1.5, alpha=peak, zorder=9)
-        frame.text(px,
-                   py + 44,
-                   r"$y_{\mathrm{máx}}$" + f" = {num(HIGHEST['y_m'])} m",
-                   34,
-                   BLUE,
-                   peak,
-                   ha="center")
-    frame.dimension(0, DISTANCE, -17, "", window(t, FLIGHT_AT + FLIGHT_LENGTH, stop))
-    frame.text(*frame.to_pixels(370, -28),
-               f"$D$ = {num(DISTANCE)} m",
-               36,
-               BLUE,
-               window(t, FLIGHT_AT + FLIGHT_LENGTH, stop),
-               ha="center")
+        frame.text(px, py + 44, r"$y_{\mathrm{máx}}$" + f" = {num(HIGHEST['y_m'])} m", 34, BLUE,
+                   peak, ha="center")
+
+    reached = window(t, FLIGHT_AT + FLIGHT_LENGTH, stop)
+    px, py = frame.to_pixels(370, -28)
+    frame.dimension(0, DISTANCE, -17, "", reached)
+    frame.text(px, py, f"$D$ = {num(DISTANCE)} m", 36, BLUE, reached, ha="center")
 
     shown = window(t, STAGE_3, stop)
     frame.readout(560, 960, [
@@ -487,26 +453,25 @@ def scene_impact(frame):
     cx, cy = frame.flight_center(value("x_m"), value("y_m"), tau)
     tilt = np.arctan2(value("vy_m_s"), value("vx_m_s")) * (1 - ease(t, IMPACT_AT, 0.25))
     frame.capsule(cx, cy, tilt)
+
+    # Destello en el instante del impacto
     flash = window(t, IMPACT_AT - 0.02, IMPACT_AT + 0.7, 0.3) if t < IMPACT_AT + 0.7 else 0
     if flash > 0.01:
         px, py = frame.to_pixels(DISTANCE, BED_HEIGHT * frame.size)
         for angle in np.radians([20, 55, 90, 125, 160]):
             c, s = np.cos(angle), np.sin(angle)
             frame.ax.plot([px + 120 * c, px + 175 * c], [py + 120 * s, py + 175 * s],
-                          color=TERRACOTTA,
-                          lw=4,
-                          alpha=flash,
-                          zorder=9,
-                          solid_capstyle="round")
+                          color=TERRACOTTA, lw=4, alpha=flash, zorder=9, solid_capstyle="round")
 
     frame.caption("Choque perfectamente inelástico: la cápsula y el vehículo quedan unidos.",
                   IMPACT_AT + 0.2, IMPACT_AT + 3.0)
     lost = 100 * (1 - AFTER["mechanical_energy_j"] / BEFORE["mechanical_energy_j"])
-    frame.caption(
-        "La cantidad de movimiento horizontal se conserva. "
-        f"La energía mecánica, no: se pierde el {num(lost, 2)} %.", IMPACT_AT + 3.0, stop)
-    x0, x1, first, then = 1180, 1560, window(t, IMPACT_AT + 0.6,
-                                             stop), window(t, IMPACT_AT + 1.6, stop)
+    frame.caption("La cantidad de movimiento horizontal se conserva. La energía mecánica, no: "
+                  f"se pierde el {num(lost, 2)} %.", IMPACT_AT + 3.0, stop)
+
+    # Comparación entre los estados inicial y final, en dos columnas de barras
+    x0, x1 = 1180, 1560
+    first, then = window(t, IMPACT_AT + 0.6, stop), window(t, IMPACT_AT + 1.6, stop)
     frame.text(x0, 890, "Inicial", 36, SLATE, first, weight="bold")
     frame.text(x1, 890, "Final", 36, SLATE, then, weight="bold")
     for i, (symbol, color, a, b, unit_a, unit_b) in enumerate([
@@ -522,7 +487,7 @@ def scene_impact(frame):
         frame.text(x0 - 24, y, symbol, 36, color, first, ha="right")
         frame.bar(x0, y, 300, 1, color, first)
         frame.bar(x1, y, 300, b / a, color, then)
-        if color == SLATE:  # energía perdida
+        if color == SLATE:  # la barra final de EMT se completa con la energía perdida
             frame.bar(x1 + 300 * b / a, y, 300 * (1 - b / a), 1, TERRACOTTA, then)
         frame.text(x0, y - 38, unit_a, 30, SLATE, first)
         frame.text(x1, y - 38, unit_b, 30, SLATE, then)
@@ -542,22 +507,21 @@ def scene_braking(frame):
     frame.arrow((DISTANCE + x, (BED_HEIGHT + CAPSULE_HEIGHT) * s), (0, 130), SLATE, "$N$", forces,
                 (32, -8))
     frame.arrow((DISTANCE + x, -0.03), (0, -130), SLATE, "$P$", forces, (32, 8))
-    frame.arrow((DISTANCE + x + rear, 0.12 * s), (-170, 0), TERRACOTTA, "$F_r$",
-                forces * (1 - ease(t, BRAKING_AT + BRAKING_LENGTH, 0.4)), (-34, 0))
+    sliding = 1 - ease(t, BRAKING_AT + BRAKING_LENGTH, 0.4)  # al detenerse, cesa
+    frame.arrow((DISTANCE + x + rear, 0.12 * s), (-170, 0), TERRACOTTA, "$F_r$", forces * sliding,
+                (-34, 0))
+
     # Distancia recorrida, medida en la parte trasera del vehículo
     alpha = window(t, BRAKING_AT, stop)
     for edge in (0, x):
         frame.line([DISTANCE + rear + edge] * 2, [0, -0.55], SLATE, 2, 5, alpha=alpha)
-    frame.line([DISTANCE + rear, DISTANCE + rear + x], [-0.4, -0.4],
-               BLUE,
-               7,
-               5,
-               alpha=alpha,
+    frame.line([DISTANCE + rear, DISTANCE + rear + x], [-0.4, -0.4], BLUE, 7, 5, alpha=alpha,
                solid_capstyle="butt")
+
     shown = window(t, STAGE_4_2, stop)
+    moving = t >= BRAKING_AT
     frame.readout(1440, 860, [
-        ("$v$", f"{num(v)} m/s", shown) if t >= BRAKING_AT else
-        ("$v_C$", f"{num(COMMON_VELOCITY)} m/s", shown, True),
+        ("$v$" if moving else "$v_C$", f"{num(v)} m/s", shown, not moving),
         ("$t$", f"{num(tau)} s", shown, done),
         (r"$\Delta x$", f"{num(x)} m", shown, done),
     ])
@@ -577,6 +541,7 @@ def draw(t, fig):
     braked = at(BRAKING, "time_s", "position_m",
                 BRAKING_TIME * np.clip((t - BRAKING_AT) / BRAKING_LENGTH, 0, 1))
     frame.vehicle(DISTANCE + braked)
+
     if t < STAGE_1 - ZOOM + 0.8:
         scene_overview(frame)
     if t < STAGE_2 - ZOOM + 0.8:
@@ -591,9 +556,11 @@ def draw(t, fig):
         scene_braking(frame)
     else:
         scene_closing(frame)
+
     # Fundidos de apertura, de cierre y en el corte previo al impacto
-    frame.veil(
-        max(1 - ease(t, 0, 0.6), ease(t, END - 0.6, 0.6), 1 - ease(abs(t - STAGE_4_1), 0.02, 0.45)))
+    opening, ending = 1 - ease(t, 0, 0.6), ease(t, END - 0.6, 0.6)
+    cut = 1 - ease(abs(t - STAGE_4_1), 0.02, 0.45)
+    frame.veil(max(opening, ending, cut))
 
 
 # --- Exportación ---
@@ -608,6 +575,7 @@ def export(writer, extension, dpi):
 
 
 def main():
+    """Exporta el GIF y, si ffmpeg está instalado, el MP4."""
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 
     export(PillowWriter(fps=GIF_FPS), ".gif", GIF_DPI)

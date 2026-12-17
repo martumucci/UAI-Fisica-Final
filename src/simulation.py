@@ -26,7 +26,11 @@ class Operation:
 
 
 def run_operation(dt=DT, dy=DY):
-    """Simula las cuatro etapas. Falla si la cápsula no completa el ascenso."""
+    """Simula las cuatro etapas con los pasos de integración indicados.
+
+    Si la cápsula no llega al final de la rampa, interrumpe la ejecución con un error
+    que informa la altura alcanzada.
+    """
     launch = simulate_stage_1(dt)
 
     ascent, reached_top = simulate_stage_2(launch["velocity_m_s"].iloc[-1], dy)

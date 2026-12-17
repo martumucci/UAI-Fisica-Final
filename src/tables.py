@@ -5,7 +5,7 @@ import pandas as pd
 from src import stage_1, stage_4
 from src.parameters import SAMPLE_EVERY
 
-# Resultados que forman la tabla consolidada de la operación
+# Magnitudes que se incluyen en la tabla consolidada, main_results.csv
 MAIN_RESULTS = [
     "Aceleración durante el lanzamiento",
     "Tiempo de recorrido de la pista",
@@ -25,10 +25,12 @@ MAIN_RESULTS = [
 
 
 def _results_table(rows):
+    """Tabla de resultados a partir de filas (magnitud, valor, unidad)."""
     return pd.DataFrame(rows, columns=["Magnitud", "Valor", "Unidad"])
 
 
 def launch_results(launch):
+    """Resultados de la etapa 1."""
     end = launch.iloc[-1]
     return _results_table(
         [
@@ -42,6 +44,7 @@ def launch_results(launch):
 
 
 def ascent_results(ascent):
+    """Resultados de la etapa 2."""
     start, end = ascent.iloc[0], ascent.iloc[-1]
     converted = 100 * end["potential_energy_j"] / start["kinetic_energy_j"]
     return _results_table(
@@ -59,6 +62,7 @@ def ascent_results(ascent):
 
 
 def flight_results(flight):
+    """Resultados de la etapa 3."""
     start, impact = flight.iloc[0], flight.iloc[-1]
     return _results_table(
         [
@@ -75,6 +79,7 @@ def flight_results(flight):
 
 
 def interception_results(collision, braking):
+    """Resultados de la etapa 4: choque y frenado."""
     before, after = collision.iloc[0], collision.iloc[1]
     energy_lost = before["mechanical_energy_j"] - after["mechanical_energy_j"]
     end = braking.iloc[-1]
@@ -127,7 +132,7 @@ def sample_states(states):
 
 
 def _save(table, path):
-    """Exporta sin redondear (con BOM, para que Excel lea bien las tildes)."""
+    """Guarda una tabla en CSV, sin redondear. `utf-8-sig` permite que Excel lea las tildes."""
     path.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(path, index=False, encoding="utf-8-sig")
     return path
@@ -147,7 +152,8 @@ def export_states(operation, results_dir):
     """Exporta los estados simulados.
 
     Las etapas integradas en el tiempo tienen miles de iteraciones: se guarda una
-    tabla reducida en `states` y la completa en `full_states`, que no se versiona.
+    tabla reducida en `states` y la completa en `full_states`, que no se incluye en
+    el repositorio por su tamaño.
     """
     states_dir, full_dir = results_dir / "states", results_dir / "full_states"
     paths = [

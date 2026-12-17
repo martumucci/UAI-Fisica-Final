@@ -1,4 +1,7 @@
-"""Etapa 3: vuelo de la cápsula mediante tiro oblicuo (modelo numérico).
+"""Etapa 3: vuelo de la cápsula (tiro oblicuo).
+
+Se desprecia la resistencia del aire: el movimiento es uniforme en la horizontal y
+uniformemente variado en la vertical.
 
 El origen horizontal es la proyección sobre el suelo del punto de salida de la
 rampa, y el tiempo se mide desde el instante del despegue.
@@ -12,7 +15,10 @@ from src.parameters import DT, G, H, M1, THETA_DEG
 
 
 def derivatives(time, state):
-    """Sistema de EDO con estado [x, y, vx, vy]: la única fuerza es el peso."""
+    """Sistema de EDO con estado [x, y, vx, vy]. La única fuerza es el peso.
+
+    dx/dt = vx, dy/dt = vy, dvx/dt = 0, dvy/dt = -g.
+    """
     _, _, vx, vy = state
     return np.array([vx, vy, 0.0, -G])
 

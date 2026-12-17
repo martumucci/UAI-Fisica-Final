@@ -41,6 +41,7 @@ def integrate_euler(derivatives, initial_state, step, event, max_steps=1_000_000
         next_s = (n + 1) * step
         next_state = euler_step(derivatives, s, state, step)
 
+        # Un cambio de signo indica que la condición final se cumple dentro de este paso
         event_before, event_after = event(s, state), event(next_s, next_state)
         if event_before * event_after <= 0:
             fraction = event_before / (event_before - event_after)

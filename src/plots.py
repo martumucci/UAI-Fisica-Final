@@ -32,6 +32,7 @@ WORK_COLOR = TERRACOTTA
 MOMENTUM_BEFORE_COLOR = LIGHT_BLUE
 MOMENTUM_AFTER_COLOR = BLUE
 
+# Textos, ejes y líneas auxiliares
 TEXT_COLOR = "#191919"
 SECONDARY_COLOR = "#666666"
 AXIS_COLOR = "#c2c2c2"
@@ -80,6 +81,7 @@ def _number(value, decimals=3):
 
 
 def _new_axes(x_label, y_label, figsize=(7, 4.5)):
+    """Figura con un solo gráfico."""
     fig, ax = plt.subplots(figsize=figsize, layout="constrained")
     ax.set_xlabel(x_label)
     ax.set_ylabel(y_label)
@@ -112,6 +114,7 @@ def _category_axis(ax, labels):
 
 
 def _save(fig, figures_dir, filename):
+    """Aplica la coma decimal a los ejes, guarda la figura y devuelve su ruta."""
     figures_dir.mkdir(parents=True, exist_ok=True)
     path = figures_dir / filename
     for ax in fig.axes:
@@ -168,8 +171,8 @@ def plot_ascent(states, figures_dir):
     height_label = "$y$ [m]"
     paths = []
 
-    # Ec y EMT son unas 50 veces mayores que Epg. Se usan dos paneles con el mismo
-    # rango vertical: así se ve que lo que pierde Ec es lo que gana Epg.
+    # Ec y EMT son unas 50 veces mayores que Epg. Los dos paneles abarcan el mismo rango
+    # de energía, para que se vea que lo que pierde Ec es lo que gana Epg.
     span = 1.5 * potential.max()
     fig, (top, bottom) = _new_panels(height_label, ["$E$ [J]", "$E$ [J]"])
     top.plot(height, mechanical, color=MECHANICAL_COLOR, label=MECHANICAL_LABEL)
@@ -233,8 +236,7 @@ def plot_flight(states, figures_dir):
     bottom.set_ylim(0, 1.25 * highest["y_m"])
     paths.append(_save(fig, figures_dir, "stage_3_position.png"))
 
-    fig, (top, bottom) = _new_panels(time_label, ["$v_x$ [m/s]", "$v_y$ [m/s]"],
-                                     sharey=True)
+    fig, (top, bottom) = _new_panels(time_label, ["$v_x$ [m/s]", "$v_y$ [m/s]"], sharey=True)
     top.plot(time, states["vx_m_s"], color=VELOCITY_COLOR)
     top.annotate(f"$v_x$ = {_number(start['vx_m_s'])} m/s", (0, start["vx_m_s"]),
                  xytext=(6, -11), textcoords="offset points", va="center", fontsize=9)
@@ -289,6 +291,7 @@ def plot_collision(collision, figures_dir):
     lost = initial - final
 
     def share(energy):
+        """Porcentaje respecto de la energía anterior al choque."""
         return f"({_number(100 * energy / initial, 2)} %)"
 
     fig, ax = _new_axes("", "$E$ [J]")
@@ -321,8 +324,7 @@ def plot_braking(states, figures_dir):
     fig, ax = _new_axes(time_label, "$x$ [m]")
     ax.plot(time, states["position_m"], color=POSITION_COLOR)
     _mark(ax, end["time_s"], end["position_m"],
-          rf"$\Delta x$ = {_number(end['position_m'])} m", POSITION_COLOR,
-          offset=(0, 13))
+          rf"$\Delta x$ = {_number(end['position_m'])} m", POSITION_COLOR, offset=(0, 13))
     ax.set_xlim(left=0)
     ax.set_ylim(0, 1.15 * end["position_m"])
     paths.append(_save(fig, figures_dir, "stage_4_braking_position.png"))
@@ -341,8 +343,7 @@ def plot_braking(states, figures_dir):
     fig, ax = _new_axes(time_label, "$E_c$, $L_{F_r}$ [J]")
     ax.axhline(0, color=AXIS_COLOR, linewidth=0.8, zorder=1)
     ax.plot(time, states["kinetic_energy_j"], color=KINETIC_COLOR, label=KINETIC_LABEL)
-    ax.plot(time, states["friction_work_j"], color=WORK_COLOR,
-            label="$L_{F_r}$")
+    ax.plot(time, states["friction_work_j"], color=WORK_COLOR, label="$L_{F_r}$")
     ax.set_xlim(left=0)
     ax.legend(loc="upper right")
     paths.append(_save(fig, figures_dir, "stage_4_braking_energy.png"))
