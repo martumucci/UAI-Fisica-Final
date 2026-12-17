@@ -13,6 +13,95 @@ fuerzas actúan en cada etapa, qué magnitudes se conservan y cómo se transform
 Este repositorio contiene la simulación del problema en Python, con sus tablas y gráficos. La
 resolución analítica se desarrolla en el documento escrito.
 
+La primera parte de este documento describe el código y cómo ejecutarlo. El modelo físico se
+explica a partir de [Parámetros físicos](#parámetros-físicos).
+
+## Cómo ejecutarlo
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate      # en Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python main.py
+```
+
+El programa muestra los resultados por consola y vuelve a generar las tablas y los gráficos de
+`results/`. Los parámetros y los pasos de integración se modifican en `src/parameters.py`.
+
+El video se genera por separado, en menos de dos minutos:
+
+```bash
+python -m src.video
+```
+
+Se exporta en dos formatos: GIF, que solo necesita las bibliotecas del proyecto, y MP4, que
+requiere [ffmpeg](https://ffmpeg.org). Este último se instala aparte: `brew install ffmpeg` en
+macOS, `sudo apt install ffmpeg` en Linux o `winget install ffmpeg` en Windows. Si no está
+instalado, se genera solo el GIF.
+
+## Tecnologías utilizadas
+
+| Herramienta | Uso en el proyecto |
+|---|---|
+| Python 3 (probado con la versión 3.13) | Lenguaje de toda la simulación |
+| [NumPy](https://numpy.org) | Vectores de estado e integración numérica |
+| [Pandas](https://pandas.pydata.org) | Tablas de estados y de resultados, y exportación a CSV |
+| [Matplotlib](https://matplotlib.org) | Gráficos y animación (`matplotlib.animation`) |
+| [ffmpeg](https://ffmpeg.org) (opcional) | Exportación del video en MP4 |
+
+El método de Euler está programado en el proyecto (`src/numerical.py`), sin usar bibliotecas de
+resolución de ecuaciones diferenciales.
+
+## Organización del código
+
+```
+main.py               ejecuta la operación y genera todas las tablas y los gráficos
+requirements.txt      dependencias
+src/
+  parameters.py       parámetros físicos y pasos de integración
+  numerical.py        método de Euler explícito, común a todas las etapas
+  stage_1.py          modelo del lanzamiento
+  stage_2.py          modelo del ascenso
+  stage_3.py          modelo del vuelo
+  stage_4.py          modelo del choque y del frenado
+  simulation.py       encadena las cuatro etapas
+  tables.py           tablas de resultados y exportación de los estados
+  plots.py            gráficos
+  video.py            animación de la operación
+results/
+  tables/             resultados por etapa y tabla consolidada (main_results.csv)
+  states/             estados de la simulación
+  figures/            gráficos
+  video/              animación en MP4 y GIF
+```
+
+## Archivos de resultados
+
+Los estados de las etapas integradas en el tiempo se incluyen en tablas reducidas
+(`*_sampled.csv`), con una de cada 100 iteraciones, es decir, un estado cada 0,01 s, más el
+estado final; la columna `step` indica el número de iteración. El muestreo no modifica el paso
+de integración, y los gráficos usan todos los estados. Las tablas completas se generan en
+`results/full_states/` al ejecutar el programa y no se incluyen en el repositorio por su tamaño.
+
+Los archivos CSV conservan los valores sin redondear, con punto decimal.
+
+## Video
+
+El video recorre las cuatro etapas en poco más de un minuto, animado con los estados de la
+simulación. Está en dos formatos:
+
+- [MP4](results/video/operacion_impacto_controlado.mp4): versión principal, en alta definición.
+- [GIF](results/video/operacion_impacto_controlado.gif): versión liviana, que se ve directamente
+  en el navegador.
+
+Para interpretarlo:
+
+- El vuelo se muestra en tiempo real. El lanzamiento, el choque y el frenado están en cámara
+  lenta, y el ascenso avanza en función de la altura.
+- Los puntos que deja la cápsula sobre la pista marcan intervalos iguales de 0,15 s.
+- Las distancias están a escala, pero la cápsula y el vehículo se dibujan más grandes. Las formas
+  de la rampa y del cañadón son ilustrativas, porque la consigna no las define.
+
 ## Parámetros físicos
 
 | Parámetro | Símbolo | Valor |
@@ -172,49 +261,6 @@ ejemplo, $EMT$ pasa de 86431,59 J en el despegue a 86433,39 J antes del choque.
 - En el choque se pierde el 97,72 % de la energía mecánica. El vehículo tiene unas 20 veces la
   masa de la cápsula, así que la velocidad común es mucho menor que la de impacto.
 - La energía restante, 1973,57 J, la disipa el rozamiento en poco más de un metro.
-
-## Organización del código
-
-```
-main.py               ejecuta la operación y genera todas las tablas y los gráficos
-requirements.txt      dependencias
-src/
-  parameters.py       parámetros físicos y pasos de integración
-  numerical.py        método de Euler explícito, común a todas las etapas
-  stage_1.py          modelo del lanzamiento
-  stage_2.py          modelo del ascenso
-  stage_3.py          modelo del vuelo
-  stage_4.py          modelo del choque y del frenado
-  simulation.py       encadena las cuatro etapas
-  tables.py           tablas de resultados y exportación de los estados
-  plots.py            gráficos
-results/
-  tables/             resultados por etapa y tabla consolidada (main_results.csv)
-  states/             estados de la simulación
-  figures/            gráficos
-```
-
-Los estados de las etapas integradas en el tiempo se incluyen en tablas reducidas
-(`*_sampled.csv`), con una de cada 100 iteraciones, es decir, un estado cada 0,01 s, más el
-estado final; la columna `step` indica el número de iteración. El muestreo no modifica el paso
-de integración, y los gráficos usan todos los estados. Las tablas completas se generan en
-`results/full_states/` al ejecutar el programa y no se incluyen en el repositorio por su tamaño.
-
-Los archivos CSV conservan los valores sin redondear, con punto decimal.
-
-## Instrucciones de ejecución
-
-Requiere Python 3 con las bibliotecas de `requirements.txt` (NumPy, Pandas y Matplotlib).
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate      # en Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python main.py
-```
-
-El programa muestra los resultados por consola y vuelve a generar el contenido de `results/`.
-Los parámetros y los pasos de integración se modifican en `src/parameters.py`.
 
 ## Hipótesis y limitaciones físicas del modelo
 
