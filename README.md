@@ -72,6 +72,9 @@ $v_A$ y de $h$.
 
 ![Energías en la etapa 2](results/figures/stage_2_energy.png)
 
+Los dos paneles abarcan el mismo rango de energía. El eje vertical del superior no comienza en
+cero, porque $E_c$ es unas 50 veces mayor que $E_{pg}$.
+
 ### Etapa 3. El vuelo
 
 Se desprecia la resistencia del aire, así que la única fuerza es el peso. Es un tiro oblicuo, en
@@ -114,10 +117,11 @@ F_r = \mu (m_1 + m_2) g \qquad a = -\mu g
 ```
 
 La desaceleración no depende de la masa. Por el teorema del trabajo y la energía cinética, el
-trabajo del rozamiento es igual a la variación de energía cinética del conjunto:
+trabajo del rozamiento a lo largo de la distancia de frenado $\Delta x$ es igual a la variación
+de energía cinética del conjunto:
 
 ```math
-L_{F_r} = -F_r \, x = \Delta E_c
+L_{F_r} = -F_r \, \Delta x = \Delta E_c
 ```
 
 ![Energía mecánica en el choque](results/figures/stage_4_collision_energy.png)
